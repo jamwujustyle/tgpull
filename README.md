@@ -1,19 +1,66 @@
 # tg-pull
 
-Hand a client's Telegram request to your AI agent in a couple of clicks.
-
-Select the messages in Telegram, forward them to your private **tg-pull inbox**
-channel, then run `tg-pull` (or `/tg` in Claude Code). You get a folder the agent can read:
+Hand a client's Telegram request to your AI agent without copying anything.
 
 ```
 ~/tg-inbox/2026-12-10_1140_alice/
-  request.md        messages in order: sender, time, text, replies, links
+  request.md        messages in order: who, when, text, replies, links
   01.jpg 02.jpg     screenshots at full size
   03-bug.mp4        videos, plus 03-bug-frame1.jpg … so the agent can see them
   chatgpt-1.md      the text of each shared ChatGPT chat
 ```
 
 `~/tg-inbox/latest` always points at the newest folder.
+
+## Use
+
+### Mark the request in Telegram
+
+1. Select the **first** and the **last** message of the request and forward them to
+   **Saved Messages**.
+2. Type `/tg` in Claude Code, or run `tg-pull` in a terminal.
+
+You get those two messages and everything between them, read from the chat itself, so
+replies, albums and your own answers are all there.
+
+| You forward | You get |
+|---|---|
+| the first and the last message | everything from the first to the last |
+| one message | that message. `/tg onward` goes on from it to the newest message in the chat |
+| any selection | everything from its first to its last. `tg-pull --exact` takes only the selected ones |
+| a note typed in the forward box | included as "Your note" |
+
+Each run takes your newest batch in Saved Messages: what you saved within about ten
+minutes of each other during the last day. A batch is taken once. `/tg again` repeats
+the previous pull, and `/tg again onward` extends it to the end of the chat.
+
+### Or name the chat
+
+```sh
+tg-pull alice                  # what they wrote last, back to your message before it
+tg-pull alice --last 20
+tg-pull alice --since 14:30    # also 2h, 1d, today, yesterday, 2026-12-10, "2026-12-10 01:50"
+tg-pull alice --from "totals"  # from the newest message containing those words
+tg-pull alice --unread         # they stay unread
+tg-pull chats                  # recent chats; tg-pull chats ali to search
+```
+
+Part of the name is enough. If several chats match, it lists them with ids to pick from.
+In Claude Code: `/tg alice`, `/tg alice last 20`, `/tg alice since 14:30`.
+
+With no range, `tg-pull alice` still finds the request after you answered "ok": it takes
+their last run of messages plus whatever came after.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `--max-file-mb 50` | skip bigger files (they are listed, not downloaded) |
+| `--max-messages 300` | refuse bigger selections |
+| `--no-chatgpt` | don't open ChatGPT links |
+| `--out DIR` | where folders go (default `~/tg-inbox`, or `$TGPULL_INBOX`) |
+
+`tg-pull status` shows the account, what waits in Saved Messages and the latest folder.
 
 ## Install
 
@@ -26,6 +73,9 @@ uv tool install --editable ~/Desktop/tgpull
 ln -s ~/Desktop/tgpull/skill/tg ~/.claude/skills/tg   # the /tg command in Claude Code
 ```
 
+After pulling an update that changes dependencies, run
+`uv tool install --editable --force ~/Desktop/tgpull` again.
+
 ## Log in (one time)
 
 ```sh
@@ -34,12 +84,11 @@ tg-pull login
 
 1. It asks for an `api_id` and `api_hash`. Get them at <https://my.telegram.org>:
    log in, open **API development tools**, create an app (any title and short name,
-   platform Desktop).
+   platform Desktop). Telegram requires these for every app of this kind.
 2. It shows a QR code. On your phone, open Telegram → Settings → Devices →
    **Link Desktop Device** and scan it. The code changes every 30 seconds or so; scan
    the one on screen. If your account has two-step verification, it asks for that
    password next.
-3. It creates a private channel called **tg-pull inbox**, which only you can see.
 
 If you can't scan, `tg-pull login --phone` asks for your phone number and the code
 Telegram sends you instead.
@@ -47,50 +96,13 @@ Telegram sends you instead.
 The session appears in Telegram under Settings → Devices as "tg-pull" and can be ended
 there or with `tg-pull logout`.
 
-## Use
-
-In Telegram Desktop:
-
-1. Right-click the first message → **Select**, then click the other messages.
-2. Click **Forward** and pick **tg-pull inbox**. Keep sender names shown so the bundle
-   says who wrote what. You can type a note in the forward box, and it is included as
-   "Your note".
-3. In Claude Code type `/tg` (optionally followed by what to do, e.g. `/tg implement it`).
-   In a terminal or another agent, run `tg-pull` and open the path it prints.
-
-Each run takes what arrived in the inbox since the previous run. `tg-pull --again`
-repeats the last batch.
-
-### Without forwarding
-
-```sh
-tg-pull chat goblin --unread          # unread messages (they stay unread)
-tg-pull chat goblin --last 20
-tg-pull chat goblin --since 01:50     # also 2h, 1d, 2026-12-10, "2026-12-10 01:50"
-tg-pull chats goblin                  # find a chat's exact name or id
-```
-
-In Claude Code: `/tg goblin unread`, `/tg goblin last 20`.
-
-### Options
-
-| Option | Meaning |
-|---|---|
-| `--max-file-mb 50` | skip bigger files (they are listed, not downloaded) |
-| `--max-messages 300` | refuse bigger selections |
-| `--no-chatgpt` | don't open ChatGPT links |
-| `--out DIR` | where folders go (default `~/tg-inbox`, or `$TGPULL_INBOX`) |
-| `--peek` | inbox: don't mark the messages as pulled |
-
-`tg-pull status` shows the account, how many messages wait in the inbox, and the latest folder.
-
 ## Privacy
 
-- `~/.config/tgpull/` holds the API keys, the inbox position and the Telegram session.
-  The session file gives full access to your Telegram account: it is created readable
-  only by you. Never commit or share it.
-- tg-pull only reads messages. The one thing it writes is creating the inbox channel.
-  Reading a chat with `--unread` does not mark it as read.
+- tg-pull only reads. It never sends, edits or deletes anything, and reading a chat
+  does not mark it as read.
+- `~/.config/tgpull/` holds the API keys, the position in Saved Messages and the
+  Telegram session. The session file gives full access to your Telegram account: it is
+  readable only by you. Never commit or share it.
 - Pulled folders contain your clients' messages and screenshots. They stay on this
   computer under `~/tg-inbox` and are readable only by you.
 - Shared ChatGPT links are opened in headless Chrome without your ChatGPT login.
@@ -99,9 +111,12 @@ In Claude Code: `/tg goblin unread`, `/tg goblin last 20`.
 
 - Voice messages are saved but not transcribed.
 - Stickers, GIFs, polls and locations are described, not downloaded.
-- Forwarded messages don't carry reply context. Use `tg-pull chat` if replies matter.
-- ChatGPT changes its page layout from time to time. If a chat can't be read, the
-  bundle says so and keeps the link.
+- In a group with topics, a pull from Saved Messages takes only the forwarded messages,
+  because "between" would mix the topics.
+- If Telegram doesn't record where a forwarded message came from, the forwarded copies
+  are used as they are, without the messages between them. The output says so.
+- ChatGPT changes its page layout from time to time. If the chat can't be read message
+  by message, the page text is saved instead.
 
 ## Development
 
@@ -109,3 +124,7 @@ In Claude Code: `/tg goblin unread`, `/tg goblin last 20`.
 uv sync
 uv run pytest
 ```
+
+The tests run against a stand-in for Telegram (`tests/fake_telegram.py`) that follows the
+same id and range rules, and the ChatGPT reader is tested in real headless Chrome on
+local pages.

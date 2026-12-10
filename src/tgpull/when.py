@@ -6,9 +6,13 @@ _CLOCK = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 
 def parse_when(value: str, now: datetime | None = None) -> datetime:
-    """Parse HH:MM, 30m/2h/1d, YYYY-MM-DD or YYYY-MM-DD HH:MM into an aware local datetime."""
+    """Parse HH:MM, 30m/2h/1d, today, yesterday, YYYY-MM-DD or YYYY-MM-DD HH:MM into an aware local datetime."""
     now = (now or datetime.now().astimezone()).astimezone()
     text = value.strip()
+
+    if text.lower() in ("today", "yesterday"):
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return midnight - timedelta(days=text.lower() == "yesterday")
 
     if m := _DURATION.match(text):
         amount, unit = int(m[1]), m[2].lower()
@@ -32,5 +36,5 @@ def parse_when(value: str, now: datetime | None = None) -> datetime:
             continue
 
     raise ValueError(
-        f"can't read the time {value!r}: use HH:MM, 30m, 2h, 1d, YYYY-MM-DD or 'YYYY-MM-DD HH:MM'"
+        f"can't read the time {value!r}: use HH:MM, 30m, 2h, 1d, today, yesterday, YYYY-MM-DD or 'YYYY-MM-DD HH:MM'"
     )

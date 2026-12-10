@@ -27,7 +27,12 @@ def test_dates():
     assert parse_when("2026-12-09 14:05", NOW) == datetime(2026, 12, 9, 14, 5, tzinfo=TZ)
 
 
-@pytest.mark.parametrize("bad", ["yesterday", "25:00", "12-09"])
+def test_day_words():
+    assert parse_when("today", NOW) == datetime(2026, 12, 10, tzinfo=TZ)
+    assert parse_when("Yesterday", NOW) == datetime(2026, 12, 9, tzinfo=TZ)
+
+
+@pytest.mark.parametrize("bad", ["last week", "25:00", "12-09"])
 def test_rejects_unknown(bad):
     with pytest.raises(ValueError):
         parse_when(bad, NOW)
