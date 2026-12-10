@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+
+# Never commit Telegram credentials, sessions or pulled client material.
+*.session
+*.session-journal
+credentials.json
+state.json
+tg-inbox/
