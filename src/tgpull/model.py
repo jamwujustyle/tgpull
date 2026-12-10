@@ -26,6 +26,7 @@ class Reply:
     sender: str | None = None
     snippet: str | None = None
     quote: str | None = None
+    number: int | None = None
 
 
 @dataclass
@@ -49,11 +50,26 @@ class Item:
     reply: Reply | None = None
     links: list[str] = field(default_factory=list)
     preview: Preview | None = None
+    origin: int | None = None
+    number: int = 0
 
 
 @dataclass
 class Selection:
     title: str
-    source: str
     slug: str
     items: list[Item]
+    sources: list[str] = field(default_factory=list)
+    hints: list[str] = field(default_factory=list)
+
+
+def number_items(items: list[Item]) -> None:
+    """Number the items 1..N in bundle order and point each reply at the item it answers, if that is here."""
+    numbers = {}
+    for number, item in enumerate(items, 1):
+        item.number = number
+        if item.origin is not None:
+            numbers[(item.origin, item.id)] = number
+    for item in items:
+        if item.reply:
+            item.reply.number = numbers.get((item.origin, item.reply.id))

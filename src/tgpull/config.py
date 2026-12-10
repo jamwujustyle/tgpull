@@ -10,12 +10,6 @@ SESSION_BASE = CONFIG_DIR / "session"
 SESSION_FILE = SESSION_BASE.with_suffix(".session")
 INBOX_ROOT = Path(os.environ.get("TGPULL_INBOX", Path.home() / "tg-inbox"))
 
-INBOX_TITLE = "tg-pull inbox"
-INBOX_ABOUT = (
-    "Forward messages here, then run tg-pull (or /tg in Claude Code). "
-    "The tg-pull tool on your computer reads this channel."
-)
-
 
 @dataclass
 class Credentials:

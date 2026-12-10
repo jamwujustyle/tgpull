@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from .chatgpt import ShareResult, fetch_shares, find_share_links
-from .model import IMAGE_KINDS, VIDEO_KINDS, Item, Selection
+from .model import IMAGE_KINDS, VIDEO_KINDS, Item, Selection, number_items
 
 ShareFetcher = Callable[[list[str], Path], Awaitable[list[ShareResult]]]
 
@@ -211,15 +211,15 @@ def item_share_links(item: Item) -> list[str]:
 
 def render_block(block: list[Item], saved: dict[int, SavedMedia], shares: dict[str, ShareResult]) -> list[str]:
     first = block[0]
-    ids = f"#{first.id}" if len(block) == 1 else f"#{first.id}–#{block[-1].id}"
-    who = "Your note" if first.note else first.sender + (" (you)" if first.is_you and not first.note else "")
-    lines = [f"### {ids} · {who} · {local_stamp(first.date)}", ""]
+    numbers = f"{first.number}" if len(block) == 1 else f"{first.number}–{block[-1].number}"
+    who = "Your note" if first.note else first.sender + (" (you)" if first.is_you and first.sender != "You" else "")
+    lines = [f"### {numbers} · {who} · {local_stamp(first.date)}", ""]
 
     if first.forwarded_from:
         lines += [f"Forwarded from {first.forwarded_from}", ""]
     if first.reply:
         reply = first.reply
-        text = f"↪ Reply to #{reply.id}"
+        text = f"↪ Reply to {reply.number}" if reply.number else "↪ Reply to an earlier message"
         if reply.sender:
             text += f" ({reply.sender})"
         if reply.snippet:
@@ -231,7 +231,7 @@ def render_block(block: list[Item], saved: dict[int, SavedMedia], shares: dict[s
 
     for item in block:
         if item.media:
-            lines += describe_media(item, saved.get(item.id))
+            lines += describe_media(item, saved.get(item.number))
             lines.append("")
 
     for item in block:
@@ -271,7 +271,7 @@ def render(selection: Selection, saved: dict[int, SavedMedia], shares: dict[str,
     lines = [
         f"# Telegram: {selection.title}",
         "",
-        f"- Source: {selection.source}",
+        *[f"- Source: {source}" for source in selection.sources],
         f"- Messages: {len(items)}, {span} ({utc_offset_label(dates[0])})",
         f"- Attachments: {', '.join(attachment_bits) or 'none'}",
         f"- Pulled: {now.strftime('%Y-%m-%d %H:%M')}",
@@ -285,10 +285,10 @@ def render(selection: Selection, saved: dict[int, SavedMedia], shares: dict[str,
 
     file_rows = []
     for item in items:
-        entry = saved.get(item.id)
+        entry = saved.get(item.number)
         if not entry or not entry.file:
             continue
-        file_rows.append(f"- {entry.file}: {LABELS.get(item.media.kind, item.media.kind)} from #{item.id}")
+        file_rows.append(f"- {entry.file}: {LABELS.get(item.media.kind, item.media.kind)} from message {item.number}")
         file_rows += [f"- {frame}: frame of {entry.file}" for frame in entry.frames]
     for share in shares.values():
         if share.file:
@@ -301,9 +301,9 @@ def render(selection: Selection, saved: dict[int, SavedMedia], shares: dict[str,
     for item in items:
         for url in item.links:
             if not find_share_links([url]) and url not in [u for u, _ in other_links]:
-                other_links.append((url, item.id))
+                other_links.append((url, item.number))
     if other_links:
-        lines += ["## Links", "", *[f"- {url} (#{mid})" for url, mid in other_links], ""]
+        lines += ["## Links", "", *[f"- {url} (message {number})" for url, number in other_links], ""]
 
     return "\n".join(lines).rstrip() + "\n"
 
@@ -313,7 +313,7 @@ def _counts(items: list[Item], saved: dict[int, SavedMedia], shares: dict[str, S
     for item in items:
         if not item.media or item.media.kind not in DOWNLOADABLE:
             continue
-        entry = saved.get(item.id)
+        entry = saved.get(item.number)
         if item.media.kind in IMAGE_KINDS:
             counts["images"] += 1
         elif item.media.kind in VIDEO_KINDS:
@@ -335,13 +335,14 @@ async def write_bundle(
     now: datetime | None = None,
 ) -> BundleResult:
     now = (now or datetime.now()).astimezone()
+    number_items(selection.items)
     out_dir = make_bundle_dir(root, selection.slug, now)
 
     saved: dict[int, SavedMedia] = {}
     to_download = [item for item in selection.items if item.media and item.media.kind in DOWNLOADABLE]
     for index, item in enumerate(to_download, 1):
-        _log(f"Downloading {index}/{len(to_download)}: {LABELS.get(item.media.kind)} from #{item.id}")
-        saved[item.id] = await save_media(item, out_dir, index, max_file_bytes)
+        _log(f"Downloading {index}/{len(to_download)}: {LABELS.get(item.media.kind)} from message {item.number}")
+        saved[item.number] = await save_media(item, out_dir, index, max_file_bytes)
 
     share_urls: list[str] = []
     for item in selection.items:
@@ -361,7 +362,7 @@ async def write_bundle(
     point_latest(root, out_dir)
 
     counts = _counts(selection.items, saved, shares)
-    problems = [f"#{item_id}: {entry.skipped}" for item_id, entry in saved.items() if entry.skipped]
+    problems = [f"message {number}: {entry.skipped}" for number, entry in saved.items() if entry.skipped]
     problems += [f"ChatGPT {r.url}: {r.error}" for r in shares.values() if r.error]
     return BundleResult(
         request=request,

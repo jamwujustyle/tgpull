@@ -1,21 +1,42 @@
 from tgpull import cli, tg
 
 
-def test_defaults_to_inbox_and_reports_missing_login(monkeypatch, capsys):
+def test_no_arguments_means_saved_messages_and_reports_missing_login(monkeypatch, capsys):
     monkeypatch.setattr(tg, "load_credentials", lambda: None)
     assert cli.main([]) == 1
     assert "tg-pull login" in capsys.readouterr().err
-    assert cli.main(["--again"]) == 1
+    assert cli.main(["--again", "--onward"]) == 1
 
 
-def test_chat_needs_a_mode(capsys):
+def test_first_word_is_a_command_or_a_chat():
+    assert cli.with_command([]) == ["saved"]
+    assert cli.with_command(["--onward"]) == ["saved", "--onward"]
+    assert cli.with_command(["alice", "--last", "5"]) == ["chat", "alice", "--last", "5"]
+    assert cli.with_command(["chats"]) == ["chats"]
+    assert cli.with_command(["--help"]) == ["--help"]
+    args = cli.build_parser().parse_args(cli.with_command(["Alice Client", "--from", "the chart"]))
+    assert (args.query, args.words, args.last, args.unread) == ("Alice Client", "the chart", None, False)
+
+
+def test_ranges_exclude_each_other(capsys):
     try:
-        cli.main(["chat", "goblin"])
+        cli.main(["goblin", "--last", "3", "--since", "2h"])
     except SystemExit as exc:
         assert exc.code == 2
-    assert "one of the arguments --unread --last --since is required" in capsys.readouterr().err
+    assert "not allowed with argument" in capsys.readouterr().err
+
+
+def test_unexpected_errors_are_one_line(monkeypatch, capsys):
+    async def offline():
+        raise ConnectionError("Connection to Telegram failed 5 time(s)")
+    monkeypatch.setattr(cli, "connect", offline)
+    assert cli.main(["status"]) == 1
+    assert capsys.readouterr().err.strip() == (
+        "tg-pull: can't reach Telegram (Connection to Telegram failed 5 time(s)). "
+        "Check the internet connection and try again."
+    )
 
 
 def test_bad_time_is_a_clear_error(monkeypatch, capsys):
-    assert cli.main(["chat", "goblin", "--since", "yesterday"]) == 1
+    assert cli.main(["chat", "goblin", "--since", "last week"]) == 1
     assert "can't read the time" in capsys.readouterr().err

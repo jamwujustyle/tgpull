@@ -37,7 +37,10 @@ EXTRACT_JS = r"""() => {
   });
 }"""
 
-ROLE_NAMES = {"user": "User", "assistant": "ChatGPT"}
+PAGE_TEXT_JS = "() => (document.querySelector('main') || document.body).innerText.trim()"
+WAIT_MS = 30000
+
+ROLE_NAMES = {"user": "User", "assistant": "ChatGPT", "page": "Page text (the chat layout was not recognised)"}
 
 
 @dataclass
@@ -120,16 +123,17 @@ async def _fetch_one(context, url: str, out_dir: Path, stem: str) -> ShareResult
             result.error = "link not found (deleted, or no longer shared)"
             return result
         try:
-            await page.wait_for_selector("[data-message-role]", timeout=30000)
+            await page.wait_for_selector("[data-message-role]", timeout=WAIT_MS)
+            raw = await page.evaluate(EXTRACT_JS)
         except Exception:
-            body = (await page.inner_text("body"))[:2000].lower()
-            if "just a moment" in body or "verify you are human" in body:
+            text = await page.evaluate(PAGE_TEXT_JS)
+            if "just a moment" in text[:2000].lower() or "verify you are human" in text[:2000].lower():
                 result.error = "ChatGPT showed a bot check"
-            else:
-                result.error = "no messages on the page (the link may be private, or ChatGPT changed its page layout)"
-            return result
-
-        raw = await page.evaluate(EXTRACT_JS)
+                return result
+            if len(text) < 200:
+                result.error = "no messages on the page (the link may be private)"
+                return result
+            raw = [{"role": "page", "text": text, "images": []}]
         title = (await page.title()).strip()
         title = re.sub(r"^ChatGPT\s*[-–—:]\s*", "", title)
         result.title = None if title in ("", "ChatGPT") else title

@@ -1,6 +1,6 @@
 [project]
 name = "tgpull"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pull a range of Telegram messages (text, screenshots, files, shared ChatGPT chats) into a folder an AI agent can read."
 readme = "README.md"
 requires-python = ">=3.11"

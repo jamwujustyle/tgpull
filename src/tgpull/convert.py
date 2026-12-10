@@ -127,13 +127,17 @@ def sender_name(message) -> str:
     name = display(message.sender)
     if name is None and message.post:
         name = display(message.chat)
+    if name is None and message.out:
+        name = "You"
     if message.post_author:
         name = f"{name or 'channel'} ({message.post_author})"
     return name or "unknown"
 
 
-def to_item(message, *, client=None, inbox: bool = False, me_id: int | None = None,
-            known: dict | None = None) -> Item:
+def to_item(message, *, client=None, copy: bool = False, me_id: int | None = None,
+            known: dict | None = None, origin: int | None = None) -> Item:
+    """`copy` is for a message as it sits in Saved Messages: a forward keeps its first sender and
+    date, anything else is a note the user typed."""
     known = known or {}
     item = Item(
         id=message.id,
@@ -144,9 +148,10 @@ def to_item(message, *, client=None, inbox: bool = False, me_id: int | None = No
         media=message_media(message, client),
         links=message_links(message),
         preview=message_preview(message),
+        origin=origin,
     )
 
-    if inbox:
+    if copy:
         if message.fwd_from:
             item.sender = forward_name(message)
             item.date = message.fwd_from.date or message.date

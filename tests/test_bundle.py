@@ -47,6 +47,9 @@ def sample_items(video_download=None):
              text="see [the spec](https://example.com/spec)", links=["https://example.com/spec"],
              preview=Preview(url="https://example.com/spec", title="Spec", description="CAP table rules"),
              reply=Reply(id=30, sender="Alice Client", snippet="old remark")),
+        Item(id=48, date=at(5), sender="You", is_you=True, origin=1, text="which chart?"),
+        Item(id=49, date=at(5), sender="Bob", origin=1, text="the first one",
+             reply=Reply(id=48, sender="You", snippet="which chart?")),
         Item(id=44, date=at(6), sender="Bob",
              media=Media("file", ".zip", name="huge dump.zip", size=900 * 1024 * 1024, download=writer(b"zip"))),
         Item(id=45, date=at(7), sender="Bob", media=Media("sticker", note="👍")),
@@ -58,8 +61,8 @@ def sample_items(video_download=None):
 
 
 def build(tmp_path, items, **kwargs):
-    selection = Selection(title="forwarded messages from Alice Client, Bob", source='forwarded to "tg-pull inbox"',
-                          slug="alice-client", items=items)
+    selection = Selection(title="Alice Client, Bob", slug="alice-client", items=items,
+                          sources=['chat "Alice Client": 9 messages', "1 note you typed in Saved Messages"])
     now = datetime(2026, 12, 10, 11, 40).astimezone()
     return asyncio.run(write_bundle(selection, tmp_path / "inbox", max_file_bytes=50 * 1024 * 1024,
                                     share_fetcher=fake_shares, now=now, **kwargs))
@@ -81,21 +84,24 @@ def test_bundle_markdown_and_files(tmp_path):
     assert (folder / "02.jpg").read_bytes() == b"jpg2"
     assert not list(folder.glob("*.zip"))
 
-    assert "### #40–#41 · Alice Client ·" in text
+    assert "# Telegram: Alice Client, Bob\n\n- Source: chat \"Alice Client\": 9 messages\n- Source: 1 note" in text
+    assert "### 1–2 · Alice Client ·" in text
+    assert "### 5 · You ·" in text
     assert text.index("![01.jpg](01.jpg)") < text.index("![02.jpg](02.jpg)") < text.index("В графике")
     assert 'ChatGPT chat "Chart colors": [chatgpt-1.md](chatgpt-1.md), 4 messages' in text
-    assert '↪ Reply to #30 (Alice Client): "old remark"' in text
+    assert '↪ Reply to an earlier message (Alice Client): "old remark"' in text
+    assert '↪ Reply to 5 (You): "which chart?"' in text
     assert "Link preview (https://example.com/spec): Spec — CAP table rules" in text
     assert "huge dump.zip (not downloaded: 900.0 MB is over the 50.0 MB limit" in text
     assert "[sticker: 👍]" in text
-    assert "### #46 · Your note ·" in text
+    assert "### 9 · Your note ·" in text
     assert "- Attachments: 2 images, 1 other file, 1 ChatGPT chat" in text
-    assert "## Files\n\n- 01.jpg: photo from #40\n- 02.jpg: photo from #41\n- chatgpt-1.md: ChatGPT chat" in text
-    assert "## Links\n\n- https://example.com/spec (#43)" in text
+    assert "## Files\n\n- 01.jpg: photo from message 1\n- 02.jpg: photo from message 2\n- chatgpt-1.md: ChatGPT chat" in text
+    assert "## Links\n\n- https://example.com/spec (message 4)" in text
     assert SHARE not in text.split("## Links")[1]
 
     assert result.images == 2 and result.chatgpt == 1
-    assert any("#44" in p for p in result.problems)
+    assert any(p.startswith("message 7:") for p in result.problems)
 
 
 def test_no_chatgpt_flag(tmp_path):

@@ -86,27 +86,27 @@ def test_forum_topic_membership_is_not_a_reply():
     assert reply_target(answer) == 12
 
 
-def test_inbox_forward_keeps_original_sender_and_date():
+def test_saved_forward_keeps_original_sender_and_date():
     original_date = datetime(2026, 12, 9, 20, 52, tzinfo=timezone.utc)
     message = make(
         40, "Сравнение с предыдущим днём", peer=types.PeerChannel(channel_id=777), post=True, out=True,
         fwd_from=types.MessageFwdHeader(date=original_date, from_id=types.PeerUser(101)),
         grouped_id=55,
     )
-    item = to_item(message, inbox=True, me_id=ME)
+    item = to_item(message, copy=True, me_id=ME)
     assert item.sender == "Alice Client"
     assert item.date == original_date
     assert not item.note
     assert item.grouped_id == 55
 
 
-def test_inbox_hidden_sender_and_own_note():
+def test_saved_hidden_sender_and_own_note():
     hidden = make(41, "x", peer=types.PeerChannel(channel_id=777), post=True,
                   fwd_from=types.MessageFwdHeader(date=WHEN, from_name="Client Manager"))
-    assert to_item(hidden, inbox=True, me_id=ME).sender == "Client Manager"
+    assert to_item(hidden, copy=True, me_id=ME).sender == "Client Manager"
 
     note = make(42, "only the chart part", peer=types.PeerChannel(channel_id=777), post=True, out=True)
-    item = to_item(note, inbox=True, me_id=ME)
+    item = to_item(note, copy=True, me_id=ME)
     assert item.note and item.is_you and item.sender == "You"
 
 
@@ -129,3 +129,9 @@ def test_media_kinds():
     assert to_item(voice).media.kind == "voice"
     assert (to_item(shot).media.kind, to_item(shot).media.name) == ("image", "screen 1.png")
     assert (to_item(spec).media.kind, to_item(spec).media.ext) == ("file", ".pdf")
+
+
+def test_own_private_message_without_sender_is_you():
+    mine = make(30, "ok, on it", peer=types.PeerUser(101), out=True)
+    item = to_item(mine)
+    assert item.sender == "You" and item.is_you
