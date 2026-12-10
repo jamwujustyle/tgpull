@@ -9,7 +9,7 @@ from telethon.errors import FloodWaitError, UnauthorizedError
 
 from . import __version__
 from .bundle import local_stamp, write_bundle
-from .config import CONFIG_DIR, INBOX_ROOT, SESSION_FILE
+from .config import INBOX_ROOT, SESSION_FILE
 from .convert import display
 from .pick import chat_selection, count, saved_selection, saved_waiting
 from .tg import FORWARD_HINT, NOT_LOGGED_IN, NothingToPull, UserError, connect, describe_kind, list_dialogs, login
@@ -99,7 +99,7 @@ async def run_chats(args) -> None:
 
 
 async def run_login(args) -> None:
-    await login(use_phone=args.phone)
+    await login(use_phone=args.phone, own_keys=args.own_keys)
 
 
 async def run_status(args) -> None:
@@ -123,7 +123,7 @@ async def run_status(args) -> None:
 async def run_logout(args) -> None:
     client = await connect()
     await client.log_out()
-    print(f"Logged out. The session is gone; api_id/api_hash stay in {CONFIG_DIR} for the next login.")
+    print("Logged out. The session on this computer is gone.")
 
 
 def add_bundle_options(parser: argparse.ArgumentParser) -> None:
@@ -174,6 +174,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     login_cmd = sub.add_parser("login", help="log in (one time) with a QR code")
     login_cmd.add_argument("--phone", action="store_true", help="log in with phone number and code instead of a QR code")
+    login_cmd.add_argument("--own-keys", action="store_true",
+                           help="use your own app keys from my.telegram.org instead of the built-in ones")
     login_cmd.set_defaults(func=run_login)
     status = sub.add_parser("status", help="show the login, what waits in Saved Messages and the latest bundle")
     status.add_argument("--out", metavar="DIR", default=str(INBOX_ROOT), help=argparse.SUPPRESS)

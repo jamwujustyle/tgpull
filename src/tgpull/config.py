@@ -31,7 +31,12 @@ def write_private(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def load_credentials() -> Credentials | None:
+# Telegram Desktop's published app keys. They let `tg-pull login` show a QR code with no setup.
+# Telegram asks every app to register its own keys, so `tg-pull login --own-keys` is the safer choice.
+BUILT_IN = Credentials(2040, "b18441a1ff607e10a989891a5462e627")
+
+
+def own_credentials() -> Credentials | None:
     api_id = os.environ.get("TGPULL_API_ID")
     api_hash = os.environ.get("TGPULL_API_HASH")
     if api_id and api_hash:
@@ -40,6 +45,10 @@ def load_credentials() -> Credentials | None:
         return None
     data = json.loads(CREDENTIALS_FILE.read_text())
     return Credentials(int(data["api_id"]), data["api_hash"])
+
+
+def load_credentials() -> Credentials:
+    return own_credentials() or BUILT_IN
 
 
 def save_credentials(creds: Credentials) -> None:
