@@ -9,7 +9,7 @@ from telethon.errors import ApiIdInvalidError, PasswordHashInvalidError, Session
 from . import __version__
 from .config import (
     CREDENTIALS_FILE, SESSION_BASE, SESSION_FILE, Credentials, ensure_config_dir,
-    load_credentials, protect_session, save_credentials,
+    load_credentials, own_credentials, protect_session, save_credentials,
 )
 from .convert import display
 from .qr import QrScreen
@@ -43,10 +43,9 @@ def make_client(creds: Credentials) -> TelegramClient:
 
 
 async def connect() -> TelegramClient:
-    creds = load_credentials()
-    if creds is None or not SESSION_FILE.exists():
+    if not SESSION_FILE.exists():
         raise UserError(NOT_LOGGED_IN)
-    client = make_client(creds)
+    client = make_client(load_credentials())
     await client.connect()
     protect_session()
     if not await client.is_user_authorized():
@@ -56,7 +55,7 @@ async def connect() -> TelegramClient:
 
 
 def prompt_credentials() -> Credentials:
-    print("tg-pull needs a Telegram API app for your account (one time):")
+    print("To use your own Telegram app keys instead of the built-in ones:")
     print("  1. Open https://my.telegram.org and log in with your phone number.")
     print("  2. Open 'API development tools' and create an app")
     print("     (any title and short name, platform: Desktop).")
@@ -108,9 +107,27 @@ async def qr_sign_in(client, screen=None, ask=ask_password) -> None:
     raise UserError("the QR code was not scanned in time. Run `tg-pull login` again.")
 
 
-async def login(use_phone: bool = False) -> None:
-    creds = load_credentials() or prompt_credentials()
-    client = make_client(creds)
+async def end_session() -> None:
+    """Log out and drop the session file, so a login with other keys starts clean."""
+    if SESSION_FILE.exists():
+        client = make_client(load_credentials())
+        try:
+            await client.connect()
+            if await client.is_user_authorized():
+                await client.log_out()
+        except Exception:
+            pass
+        finally:
+            await client.disconnect()
+    for path in (SESSION_FILE, SESSION_FILE.with_suffix(".session-journal")):
+        path.unlink(missing_ok=True)
+
+
+async def login(use_phone: bool = False, own_keys: bool = False) -> None:
+    if own_keys:
+        await end_session()
+        prompt_credentials()
+    client = make_client(load_credentials())
     try:
         await client.connect()
         protect_session()
@@ -124,8 +141,11 @@ async def login(use_phone: bool = False) -> None:
         print(f"Logged in as {display(me)}.")
         print(HOW_TO)
     except ApiIdInvalidError:
+        if own_credentials() is None:
+            raise UserError("Telegram rejected the built-in app keys. Run `tg-pull login --own-keys` to use your own.")
         CREDENTIALS_FILE.unlink(missing_ok=True)
-        raise UserError("Telegram rejected api_id/api_hash. Run `tg-pull login` again and re-enter them.")
+        raise UserError("Telegram rejected your api_id/api_hash. Run `tg-pull login --own-keys` to enter them "
+                        "again, or `tg-pull login` to use the built-in ones.")
     finally:
         await client.disconnect()
 

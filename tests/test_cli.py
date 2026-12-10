@@ -1,8 +1,8 @@
 from tgpull import cli, tg
 
 
-def test_no_arguments_means_saved_messages_and_reports_missing_login(monkeypatch, capsys):
-    monkeypatch.setattr(tg, "load_credentials", lambda: None)
+def test_no_arguments_means_saved_messages_and_reports_missing_login(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(tg, "SESSION_FILE", tmp_path / "none.session")
     assert cli.main([]) == 1
     assert "tg-pull login" in capsys.readouterr().err
     assert cli.main(["--again", "--onward"]) == 1
@@ -40,3 +40,16 @@ def test_unexpected_errors_are_one_line(monkeypatch, capsys):
 def test_bad_time_is_a_clear_error(monkeypatch, capsys):
     assert cli.main(["chat", "goblin", "--since", "last week"]) == 1
     assert "can't read the time" in capsys.readouterr().err
+
+
+def test_built_in_keys_unless_you_set_your_own(monkeypatch, tmp_path):
+    from tgpull import config
+    monkeypatch.delenv("TGPULL_API_ID", raising=False)
+    monkeypatch.delenv("TGPULL_API_HASH", raising=False)
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(config, "CREDENTIALS_FILE", tmp_path / "credentials.json")
+    assert config.own_credentials() is None
+    assert config.load_credentials() == config.BUILT_IN
+
+    config.save_credentials(config.Credentials(12345, "ab" * 16))
+    assert config.load_credentials() == config.Credentials(12345, "ab" * 16)

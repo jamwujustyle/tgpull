@@ -82,26 +82,40 @@ After pulling an update that changes dependencies, run
 tg-pull login
 ```
 
-1. It asks for an `api_id` and `api_hash`. Get them at <https://my.telegram.org>:
-   log in, open **API development tools**, create an app (any title and short name,
-   platform Desktop). Telegram requires these for every app of this kind.
-2. It shows a QR code. On your phone, open Telegram → Settings → Devices →
-   **Link Desktop Device** and scan it. The code changes every 30 seconds or so; scan
-   the one on screen. If your account has two-step verification, it asks for that
-   password next.
+It shows a QR code. On your phone, open Telegram → Settings → Devices →
+**Link Desktop Device** and scan it. The code changes every 30 seconds or so; scan the
+one on screen. If your account has two-step verification, it asks for that password
+next. That's all.
 
-If you can't scan, `tg-pull login --phone` asks for your phone number and the code
-Telegram sends you instead.
+The session appears in Telegram under Settings → Devices with the device name "tg-pull"
+and can be ended there or with `tg-pull logout`.
 
-The session appears in Telegram under Settings → Devices as "tg-pull" and can be ended
-there or with `tg-pull logout`.
+### App keys
+
+Every Telegram app identifies itself with a pair of app keys. So that login needs no
+setup, tg-pull uses Telegram Desktop's published keys by default. Telegram's rules ask
+each app to register its own, so there is a small chance it ends such a session or
+restricts the account.
+
+To use your own keys instead:
+
+```sh
+tg-pull login --own-keys
+```
+
+It asks for an `api_id` and `api_hash`. Get them at <https://my.telegram.org>: log in,
+open **API development tools**, create an app (any title and short name, platform
+Desktop). It ends the current session and logs in again with your keys.
+
+If you can't scan a QR code, `tg-pull login --phone` asks for your phone number and the
+code Telegram sends you instead.
 
 ## Privacy
 
 - tg-pull only reads. It never sends, edits or deletes anything, and reading a chat
   does not mark it as read.
-- `~/.config/tgpull/` holds the API keys, the position in Saved Messages and the
-  Telegram session. The session file gives full access to your Telegram account: it is
+- `~/.config/tgpull/` holds the position in Saved Messages, the Telegram session and
+  your own app keys if you set them. The session file gives full access to your Telegram account: it is
   readable only by you. Never commit or share it.
 - Pulled folders contain your clients' messages and screenshots. They stay on this
   computer under `~/tg-inbox` and are readable only by you.
