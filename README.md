@@ -35,9 +35,14 @@ tg-pull login
 1. It asks for an `api_id` and `api_hash`. Get them at <https://my.telegram.org>:
    log in, open **API development tools**, create an app (any title and short name,
    platform Desktop).
-2. It asks for your phone number, the code Telegram sends you, and your two-step
-   verification password if you have one.
+2. It shows a QR code. On your phone, open Telegram → Settings → Devices →
+   **Link Desktop Device** and scan it. The code changes every 30 seconds or so; scan
+   the one on screen. If your account has two-step verification, it asks for that
+   password next.
 3. It creates a private channel called **tg-pull inbox**, which only you can see.
+
+If you can't scan, `tg-pull login --phone` asks for your phone number and the code
+Telegram sends you instead.
 
 The session appears in Telegram under Settings → Devices as "tg-pull" and can be ended
 there or with `tg-pull logout`.

@@ -82,7 +82,7 @@ async def run_chats(args) -> None:
 
 
 async def run_login(args) -> None:
-    await login()
+    await login(use_phone=args.phone)
 
 
 async def run_setup(args) -> None:
@@ -150,7 +150,9 @@ def build_parser() -> argparse.ArgumentParser:
     chats.add_argument("--limit", type=int, default=30)
     chats.set_defaults(func=run_chats)
 
-    sub.add_parser("login", help="log in (one time) and create the inbox channel").set_defaults(func=run_login)
+    login_cmd = sub.add_parser("login", help="log in (one time) with a QR code and create the inbox channel")
+    login_cmd.add_argument("--phone", action="store_true", help="log in with phone number and code instead of a QR code")
+    login_cmd.set_defaults(func=run_login)
     sub.add_parser("setup", help="create the inbox channel again if it was deleted").set_defaults(func=run_setup)
     status = sub.add_parser("status", help="show the login, inbox and latest bundle")
     status.add_argument("--out", default=str(INBOX_ROOT))

@@ -1,10 +1,11 @@
+import asyncio
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from getpass import getpass
 
 from telethon import TelegramClient, functions, types
-from telethon.errors import ApiIdInvalidError
+from telethon.errors import ApiIdInvalidError, PasswordHashInvalidError, SessionPasswordNeededError
 
 from . import __version__
 from .config import (
@@ -14,6 +15,7 @@ from .config import (
 from .convert import display, reply_target, to_item
 from .model import Selection
 from .bundle import slugify
+from .qr import QrScreen
 
 
 class UserError(Exception):
@@ -66,20 +68,62 @@ def prompt_credentials() -> Credentials:
     return creds
 
 
-async def login() -> None:
+QR_CODES = 10
+PASSWORD_TRIES = 3
+
+
+def ask_password() -> str:
+    return getpass("Two-step verification password (hidden): ")
+
+
+async def password_sign_in(client, ask=ask_password) -> None:
+    for _ in range(PASSWORD_TRIES):
+        try:
+            await client.sign_in(password=ask())
+            return
+        except PasswordHashInvalidError:
+            print("Wrong password, try again.")
+    raise UserError("wrong two-step verification password. Run `tg-pull login` again.")
+
+
+async def qr_sign_in(client, screen=None, ask=ask_password) -> None:
+    screen = screen or QrScreen()
+    qr = await client.qr_login()
+    for number in range(QR_CODES):
+        if number:
+            await qr.recreate()
+        screen.draw(qr.url)
+        left = (qr.expires - datetime.now(timezone.utc)).total_seconds()
+        try:
+            await qr.wait(timeout=max(left, 15))
+            return
+        except asyncio.TimeoutError:
+            continue
+        except SessionPasswordNeededError:
+            print("Scanned. Your account has two-step verification.")
+            await password_sign_in(client, ask)
+            return
+    raise UserError("the QR code was not scanned in time. Run `tg-pull login` again.")
+
+
+async def login(use_phone: bool = False) -> None:
     creds = load_credentials() or prompt_credentials()
     client = make_client(creds)
     try:
-        await client.start(phone=lambda: input("Phone number with country code: ").strip())
-    except ApiIdInvalidError:
-        CREDENTIALS_FILE.unlink(missing_ok=True)
-        raise UserError("Telegram rejected api_id/api_hash. Run `tg-pull login` again and re-enter them.")
-    protect_session()
-    try:
+        await client.connect()
+        if not await client.is_user_authorized():
+            if use_phone:
+                await client.start(phone=lambda: input("Phone number with country code: ").strip())
+            else:
+                await qr_sign_in(client)
+        protect_session()
         me = await client.get_me()
         print(f"Logged in as {display(me)}.")
         inbox = await ensure_inbox(client, create=True)
         print_inbox_help(inbox)
+    except ApiIdInvalidError:
+        CREDENTIALS_FILE.unlink(missing_ok=True)
+        raise UserError("Telegram rejected api_id/api_hash. Run `tg-pull login` again and re-enter them.")
     finally:
         await client.disconnect()
 

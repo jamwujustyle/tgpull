@@ -29,7 +29,8 @@ Run it with a 10-minute timeout. The last line of the output is the path to `req
 - Exit code 3 means nothing new. Tell the user what it printed: usually, select the
   messages in Telegram, forward them to "tg-pull inbox" and run /tg again. Stop there.
 - "not logged in" or "session has ended": tell the user to run `tg-pull login` in their
-  own terminal. Never ask for their phone number, login code or password.
+  own terminal and scan the QR code it shows with Telegram on their phone (Settings →
+  Devices → Link Desktop Device). Never ask for their phone number, login code or password.
 - "several chats match": show the list and ask which chat they mean.
 - Lines under "Not everything came through" go in your summary so the user knows
   what is missing (a big file, an unreadable ChatGPT link).
