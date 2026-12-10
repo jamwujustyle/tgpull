@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "telethon>=1.40",
     "playwright>=1.50",
+    "qrcode>=8",
 ]
 
 [project.scripts]
